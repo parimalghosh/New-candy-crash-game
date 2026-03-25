@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Candy Crash</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --candy-red: #FF4D6D;
+    --candy-orange: #FF8C42;
+    --candy-yellow: #FFD166;
+    --candy-green: #06D6A0;
+    --candy-blue: #118AB2;
+    --candy-purple: #9B5DE5;
+    --candy-pink: #F15BB5;
+    --bg-dark: #1a1035;
+    --bg-card: rgba(255,255,255,0.07);
+    --glow: 0 0 20px rgba(155, 93, 229, 0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Fredoka', sans-serif;
+    background: var(--bg-dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: #fff;
+  }
+
+  /* Animated background */
+  .bg-animation {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .bg-animation .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.35;
+    animation: float 12s ease-in-out infinite;
+  }
+  .bg-animation .orb:nth-child(1) {
+    width: 400px; height: 400px;
+    background: var(--candy-purple);
+    top: -100px; left: -100px;
+    animation-delay: 0s;
+  }
+  .bg-animation .orb:nth-child(2) {
+    width: 350px; height: 350px;
+    background: var(--candy-pink);
+    top: 50%; right: -80px;
+    animation-delay: -4s;
+  }
+  .bg-animation .orb:nth-child(3) {
+    width: 300px; height: 300px;
+    background: var(--candy-blue);
+    bottom: -50px; left: 30%;
+    animation-delay: -8s;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-40px) scale(1.08); }
+  }
+
+  .game-wrapper {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 10px;
+  }
+
+  /* Title */
+  .game-title {
+    font-family: 'Bungee Shade', cursive;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    text-align: center;
+    background: linear-gradient(135deg, var(--candy-pink), var(--candy-yellow), var(--candy-green), var(--candy-blue), var(--candy-purple));
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradient-shift 4s ease infinite;
+    margin-bottom: 8px;
+    text-shadow: none;
+    letter-spacing: 2px;
+  }
+  @keyframes gradient-shift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  /* Score Panel */
+  .score-panel {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 14px;
+    width: 100%;
+    max-width: 520px;
+  }
+  .score-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 10px 22px;
+    text-align: center;
+    flex: 1;
+    min-width: 100px;
+    transition: transform 0.2s;
+  }
+  .score-card:hover { transform: translateY(-2px); }
+  .score-card .label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 2px;
+  }
+  .score-card .value {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  .score-card .value.score-val { color: var(--candy-yellow); }
+  .score-card .value.moves-val { color: var(--candy-green); }
+  .score-card .value.level-val { color: var(--candy-pink); }
+  .score-card .value.target-val { color: var(--candy-orange); }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    max-width: 520px;
+    margin-bottom: 14px;
+  }
+  .progress-outer {
+    width: 100%;
+    height: 14px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .progress-inner {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--candy-purple), var(--candy-pink), var(--candy-orange));
+    background-size: 200% 100%;
+    border-radius: 10px;
+    transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: shimmer 2s linear infinite;
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  /* Game Board */
+  .board-container {
+    position: relative;
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px;
+    padding: 14px;
+    box-shadow: var(--glow), 0 20px 60px rgba(0,0,0,0.4);
+  }
+  #game-board {
+    display: grid;
+    gap: 5px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  /* Candy cells */
+  .candy-cell {
+    width: 100%; aspect-ratio: 1;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    animation: candy-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .candy-cell:hover {
+    transform: scale(1.12);
+    z-index: 2;
+  }
+  .candy-cell.selected {
+    transform: scale(1.18);
+    box-shadow: 0 0 0 3px #fff, 0 0 20px rgba(255,255,255,0.5);
+    z-index: 3;
+    animation: pulse 0.6s ease-in-out infinite alternate;
+  }
+  @keyframes pulse {
+    from { box-shadow: 0 0 0 3px #fff, 0 0 20px rgba(255,255,255,0.5); }
+    to { box-shadow: 0 0 0 4px #fff, 0 0 30px rgba(255,255,255,0.8); }
+  }
+  @keyframes candy-pop {
+    0% { transform: scale(0); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Candy types */
+  .candy-red    { background: linear-gradient(145deg, #ff6b81, #c0392b); box-shadow: 0 4px 15px rgba(255,77,109,0.4); }
+  .candy-orange { background: linear-gradient(145deg, #ffa751, #e65100); box-shadow: 0 4px 15px rgba(255,140,66,0.4); }
+  .candy-yellow { background: linear-gradient(145deg, #ffe259, #ffa751); box-shadow: 0 4px 15px rgba(255,209,102,0.4); }
+  .candy-green  { background: linear-gradient(145deg, #56ab2f, #1b5e20); box-shadow: 0 4px 15px rgba(6,214,160,0.4); }
+  .candy-blue   { background: linear-gradient(145deg, #4facfe, #00509d); box-shadow: 0 4px 15px rgba(17,138,178,0.4); }
+  .candy-purple { background: linear-gradient(145deg, #c471f5, #6a1b9a); box-shadow: 0 4px 15px rgba(155,93,229,0.4); }
+
+  .candy-cell.removing {
+    animation: explode 0.4s ease forwards;
+  }
+  @keyframes explode {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.6; }
+    100% { transform: scale(0); opacity: 0; }
+  }
+  .candy-cell.dropping {
+    animation: drop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes drop {
+    0% { transform: translateY(-60px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  .hint-glow {
+    animation: hint-pulse 0.7s ease-in-out infinite alternate !important;
+  }
+  @keyframes hint-pulse {
+    from { filter: brightness(1); }
+    to { filter: brightness(1.6) drop-shadow(0 0 8px #fff); }
+  }
+
+  /* Buttons */
+  .game-btn {
+    border: none;
+    border-radius: 14px;
+    padding: 10px 24px;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .game-btn:hover { transform: translateY(-2px); }
+  .game-btn:active { transform: scale(0.96); }
+  .btn-primary-candy {
+    background: linear-gradient(135deg, var(--candy-purple), var(--candy-pink));
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(155,93,229,0.4);
+  }
+  .btn-secondary-candy {
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  .btn-secondary-candy:hover { background: rgba(255,255,255,0.18); }
+
+  .controls {
+    display: flex; gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Combo popup */
+  .combo-popup {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    font-family: 'Bungee Shade', cursive;
+    font-size: 3rem;
+    pointer-events: none;
+    z-index: 100;
+    text-shadow: 0 0 40px rgba(255,255,255,0.6);
+    opacity: 0;
+  }
+  .combo-popup.show {
+    animation: combo-show 0.9s ease forwards;
+  }
+  @keyframes combo-show {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+    30% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+    70% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -70%) scale(0.8); opacity: 0; }
+  }
+
+  /* Modal overlay */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(10,5,30,0.85);
+    backdrop-filter: blur(10px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: linear-gradient(145deg, #2a1f4e, #1a1035);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 28px;
+    padding: 40px;
+    text-align: center;
+    max-width: 380px;
+    width: 90%;
+    animation: modal-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes modal-in {
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-box h2 {
+    font-family: 'Bungee Shade', cursive;
+    font-size: 2rem;
+    margin-bottom: 10px;
+  }
+  .modal-box p {
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 24px;
+    font-size: 1.05rem;
+  }
+  .modal-box .final-score {
+    font-size: 3rem;
+    font-weight: 700;
+    color: var(--candy-yellow);
+    margin: 10px 0;
+  }
+
+  /* Particle canvas */
+  #particles {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 50;
+  }
+
+  /* Stars */
+  .stars { font-size: 2.2rem; margin-bottom: 10px; }
+
+  /* Responsive grid sizing */
+  @media (max-width: 500px) {
+    .board-container { padding: 10px; border-radius: 18px; }
+    #game-board { gap: 4px; }
+    .candy-cell { border-radius: 10px; }
+    .score-panel { gap: 8px; }
+    .score-card { padding: 8px 12px; border-radius: 12px; min-width: 70px; }
+    .score-card .value { font-size: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-animation">
+  <div class="orb"></div>
+  <div class="orb"></div>
+  <div class="orb"></div>
+</div>
+
+<canvas id="particles"></canvas>
+
+<div class="combo-popup" id="combo-popup"></div>
+
+<!-- Level Complete Modal -->
+<div class="modal-overlay" id="level-modal">
+  <div class="modal-box">
+    <div class="stars" id="modal-stars"></div>
+    <h2 id="modal-title">Level Complete!</h2>
+    <p id="modal-msg">Amazing work!</p>
+    <div class="final-score" id="modal-score">0</div>
+    <button class="game-btn btn-primary-candy mt-3" id="modal-btn" onclick="nextLevel()">Next Level</button>
+  </div>
+</div>
+
+<div class="game-wrapper">
+  <h1 class="game-title">🍬 Candy Crash</h1>
+
+  <div class="score-panel">
+    <div class="score-card">
+      <div class="label">Score</div>
+      <div class="value score-val" id="score">0</div>
+    </div>
+    <div class="score-card">
+      <div class="label">Moves</div>
+      <div class="value moves-val" id="moves">30</div>
+    </div>
+    <div class="score-card">
+      <div class="label">Level</div>
+      <div class="value level-val" id="level">1</div>
+    </div>
+    <div class="score-card">
+      <div class="label">Target</div>
+      <div class="value target-val" id="target">500</div>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-outer">
+      <div class="progress-inner" id="progress-bar"></div>
+    </div>
+  </div>
+
+  <div class="board-container">
+    <div id="game-board"></div>
+  </div>
+
+  <div class="controls">
+    <button class="game-btn btn-secondary-candy" onclick="showHint()">💡 Hint</button>
+    <button class="game-btn btn-secondary-candy" onclick="shuffleBoard()">🔀 Shuffle</button>
+    <button class="game-btn btn-primary-candy" onclick="resetGame()">🔄 New Game</button>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ───
+const CANDY_TYPES = [
+  { cls: 'candy-red',    emoji: '🍒' },
+  { cls: 'candy-orange', emoji: '🍊' },
+  { cls: 'candy-yellow', emoji: '🍋' },
+  { cls: 'candy-green',  emoji: '🍏' },
+  { cls: 'candy-blue',   emoji: '🫐' },
+  { cls: 'candy-purple', emoji: '🍇' },
+];
+
+let ROWS = 8, COLS = 8;
+let board = [];
+let selected = null;
+let score = 0;
+let moves = 30;
+let level = 1;
+let target = 500;
+let combo = 0;
+let isProcessing = false;
+let hintCells = [];
+
+const boardEl = document.getElementById('game-board');
+const scoreEl = document.getElementById('score');
+const movesEl = document.getElementById('moves');
+const levelEl = document.getElementById('level');
+const targetEl = document.getElementById('target');
+const progressBar = document.getElementById('progress-bar');
+
+// ─── PARTICLES ───
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function spawnParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: (Math.random() - 0.5) * 8 - 3,
+      life: 1,
+      decay: 0.02 + Math.random() * 0.02,
+      size: 3 + Math.random() * 5,
+      color
+    });
+  }
+}
+
+function animateParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach((p, i) => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.15;
+    p.life -= p.decay;
+    if (p.life <= 0) { particles.splice(i, 1); return; }
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+// ─── BOARD INIT ───
+function randomCandy() {
+  return Math.floor(Math.random() * CANDY_TYPES.length);
+}
+
+function initBoard() {
+  board = [];
+  for (let r = 0; r < ROWS; r++) {
+    board[r] = [];
+    for (let c = 0; c < COLS; c++) {
+      let candy;
+      do {
+        candy = randomCandy();
+      } while (
+        (c >= 2 && board[r][c-1] === candy && board[r][c-2] === candy) ||
+        (r >= 2 && board[r-1][c] === candy && board[r-2][c] === candy)
+      );
+      board[r][c] = candy;
+    }
+  }
+}
+
+function renderBoard() {
+  const cellSize = Math.min(Math.floor((Math.min(window.innerWidth - 60, 500)) / COLS), 62);
+  boardEl.style.gridTemplateColumns = `repeat(${COLS}, ${cellSize}px)`;
+  boardEl.style.gridTemplateRows = `repeat(${ROWS}, ${cellSize}px)`;
+  boardEl.innerHTML = '';
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      const type = CANDY_TYPES[board[r][c]];
+      cell.className = `candy-cell ${type.cls}`;
+      cell.textContent = type.emoji;
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      cell.addEventListener('click', () => handleClick(r, c));
+      // Touch drag support
+      cell.addEventListener('touchstart', (e) => handleTouchStart(e, r, c), { passive: false });
+      cell.addEventListener('touchend', (e) => handleTouchEnd(e, r, c), { passive: false });
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+// ─── INTERACTION ───
+let touchStartR, touchStartC, touchStartX, touchStartY;
+
+function handleTouchStart(e, r, c) {
+  e.preventDefault();
+  touchStartR = r;
+  touchStartC = c;
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}
+
+function handleTouchEnd(e, r, c) {
+  e.preventDefault();
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+
+  if (absDx < 10 && absDy < 10) {
+    handleClick(touchStartR, touchStartC);
+    return;
+  }
+
+  let targetR = touchStartR, targetC = touchStartC;
+  if (absDx > absDy) {
+    targetC += dx > 0 ? 1 : -1;
+  } else {
+    targetR += dy > 0 ? 1 : -1;
+  }
+
+  if (targetR >= 0 && targetR < ROWS && targetC >= 0 && targetC < COLS) {
+    selected = { r: touchStartR, c: touchStartC };
+    highlightSelected();
+    handleClick(targetR, targetC);
+  }
+}
+
+function handleClick(r, c) {
+  if (isProcessing) return;
+  clearHints();
+
+  if (!selected) {
+    selected = { r, c };
+    highlightSelected();
+    return;
+  }
+
+  const dr = Math.abs(selected.r - r);
+  const dc = Math.abs(selected.c - c);
+
+  if ((dr === 1 && dc === 0) || (dr === 0 && dc === 1)) {
+    trySwap(selected.r, selected.c, r, c);
+    clearSelection();
+  } else {
+    clearSelection();
+    selected = { r, c };
+    highlightSelected();
+  }
+}
+
+function highlightSelected() {
+  document.querySelectorAll('.candy-cell').forEach(el => el.classList.remove('selected'));
+  if (selected) {
+    const idx = selected.r * COLS + selected.c;
+    boardEl.children[idx]?.classList.add('selected');
+  }
+}
+
+function clearSelection() {
+  selected = null;
+  highlightSelected();
+}
+
+// ─── SWAP & MATCH ───
+async function trySwap(r1, c1, r2, c2) {
+  isProcessing = true;
+  swap(r1, c1, r2, c2);
+  renderBoard();
+
+  const matches = findMatches();
+  if (matches.length === 0) {
+    await delay(250);
+    swap(r1, c1, r2, c2);
+    renderBoard();
+    isProcessing = false;
+    return;
+  }
+
+  moves--;
+  movesEl.textContent = moves;
+  combo = 0;
+  await processMatches();
+  checkGameState();
+  isProcessing = false;
+}
+
+function swap(r1, c1, r2, c2) {
+  [board[r1][c1], board[r2][c2]] = [board[r2][c2], board[r1][c1]];
+}
+
+function findMatches() {
+  const matched = new Set();
+
+  // Horizontal
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS - 2; c++) {
+      const type = board[r][c];
+      if (type !== -1 && board[r][c+1] === type && board[r][c+2] === type) {
+        let end = c + 2;
+        while (end + 1 < COLS && board[r][end+1] === type) end++;
+        for (let i = c; i <= end; i++) matched.add(`${r},${i}`);
+      }
+    }
+  }
+
+  // Vertical
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS - 2; r++) {
+      const type = board[r][c];
+      if (type !== -1 && board[r+1][c] === type && board[r+2][c] === type) {
+        let end = r + 2;
+        while (end + 1 < ROWS && board[end+1][c] === type) end++;
+        for (let i = r; i <= end; i++) matched.add(`${i},${c}`);
+      }
+    }
+  }
+
+  return [...matched].map(s => {
+    const [r, c] = s.split(',').map(Number);
+    return { r, c };
+  });
+}
+
+async function processMatches() {
+  let matches = findMatches();
+  while (matches.length > 0) {
+    combo++;
+    const pts = matches.length * 10 * combo;
+    score += pts;
+    scoreEl.textContent = score;
+    updateProgress();
+
+    if (combo >= 2) showCombo(combo);
+
+    // Particles + remove animation
+    matches.forEach(({ r, c }) => {
+      const idx = r * COLS + c;
+      const el = boardEl.children[idx];
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const colors = ['#FF4D6D','#FF8C42','#FFD166','#06D6A0','#118AB2','#9B5DE5'];
+        spawnParticles(rect.left + rect.width/2, rect.top + rect.height/2, colors[board[r][c]] || '#fff', 10);
+        el.classList.add('removing');
+      }
+      board[r][c] = -1;
+    });
+
+    await delay(350);
+
+    // Drop candies
+    for (let c = 0; c < COLS; c++) {
+      let writeRow = ROWS - 1;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r][c] !== -1) {
+          board[writeRow][c] = board[r][c];
+          if (writeRow !== r) board[r][c] = -1;
+          writeRow--;
+        }
+      }
+      for (let r = writeRow; r >= 0; r--) {
+        board[r][c] = randomCandy();
+      }
+    }
+
+    renderBoard();
+    // Add drop animation to new cells
+    document.querySelectorAll('.candy-cell').forEach(el => el.classList.add('dropping'));
+    await delay(350);
+
+    matches = findMatches();
+  }
+}
+
+function showCombo(c) {
+  const popup = document.getElementById('combo-popup');
+  const texts = ['', '', 'Sweet! 🍬', 'Delicious! 🔥', 'Sugar Rush! ⚡', 'Unstoppable! 💥', 'LEGENDARY! 🌟'];
+  const colors = ['', '', 'var(--candy-yellow)', 'var(--candy-orange)', 'var(--candy-red)', 'var(--candy-purple)', 'var(--candy-pink)'];
+  const idx = Math.min(c, texts.length - 1);
+  popup.textContent = texts[idx];
+  popup.style.color = colors[idx];
+  popup.className = 'combo-popup show';
+  setTimeout(() => popup.className = 'combo-popup', 900);
+}
+
+function updateProgress() {
+  const pct = Math.min((score / target) * 100, 100);
+  progressBar.style.width = pct + '%';
+}
+
+// ─── GAME STATE ───
+function checkGameState() {
+  if (score >= target) {
+    setTimeout(() => showModal(true), 400);
+    return;
+  }
+  if (moves <= 0) {
+    setTimeout(() => showModal(false), 400);
+    return;
+  }
+  // Check if moves exist
+  if (!hasValidMoves()) {
+    shuffleBoard();
+  }
+}
+
+function hasValidMoves() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (c + 1 < COLS) {
+        swap(r, c, r, c + 1);
+        if (findMatches().length > 0) { swap(r, c, r, c + 1); return true; }
+        swap(r, c, r, c + 1);
+      }
+      if (r + 1 < ROWS) {
+        swap(r, c, r + 1, c);
+        if (findMatches().length > 0) { swap(r, c, r + 1, c); return true; }
+        swap(r, c, r + 1, c);
+      }
+    }
+  }
+  return false;
+}
+
+function showModal(won) {
+  const modal = document.getElementById('level-modal');
+  const title = document.getElementById('modal-title');
+  const msg = document.getElementById('modal-msg');
+  const sc = document.getElementById('modal-score');
+  const btn = document.getElementById('modal-btn');
+  const stars = document.getElementById('modal-stars');
+
+  if (won) {
+    title.textContent = 'Level Complete! 🎉';
+    title.style.color = 'var(--candy-yellow)';
+    msg.textContent = 'You crushed it!';
+    const starCount = score >= target * 2 ? 3 : score >= target * 1.4 ? 2 : 1;
+    stars.textContent = '⭐'.repeat(starCount) + '☆'.repeat(3 - starCount);
+    btn.textContent = 'Next Level →';
+    btn.onclick = nextLevel;
+  } else {
+    title.textContent = 'Game Over 💔';
+    title.style.color = 'var(--candy-red)';
+    msg.textContent = 'No more moves!';
+    stars.textContent = '💔';
+    btn.textContent = 'Try Again';
+    btn.onclick = () => { document.getElementById('level-modal').classList.remove('active'); resetGame(); };
+  }
+
+  sc.textContent = score;
+  modal.classList.add('active');
+}
+
+function nextLevel() {
+  document.getElementById('level-modal').classList.remove('active');
+  level++;
+  target = 500 + (level - 1) * 300;
+  moves = Math.max(20, 35 - level * 2);
+  score = 0;
+  scoreEl.textContent = score;
+  movesEl.textContent = moves;
+  levelEl.textContent = level;
+  targetEl.textContent = target;
+  updateProgress();
+  initBoard();
+  renderBoard();
+}
+
+function resetGame() {
+  level = 1; score = 0; moves = 30; target = 500;
+  scoreEl.textContent = score;
+  movesEl.textContent = moves;
+  levelEl.textContent = level;
+  targetEl.textContent = target;
+  updateProgress();
+  initBoard();
+  renderBoard();
+}
+
+// ─── HINT ───
+function showHint() {
+  if (isProcessing) return;
+  clearHints();
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (c + 1 < COLS) {
+        swap(r, c, r, c + 1);
+        if (findMatches().length > 0) {
+          swap(r, c, r, c + 1);
+          highlightHint(r, c, r, c + 1);
+          return;
+        }
+        swap(r, c, r, c + 1);
+      }
+      if (r + 1 < ROWS) {
+        swap(r, c, r + 1, c);
+        if (findMatches().length > 0) {
+          swap(r, c, r + 1, c);
+          highlightHint(r, c, r + 1, c);
+          return;
+        }
+        swap(r, c, r + 1, c);
+      }
+    }
+  }
+}
+
+function highlightHint(r1, c1, r2, c2) {
+  const el1 = boardEl.children[r1 * COLS + c1];
+  const el2 = boardEl.children[r2 * COLS + c2];
+  el1?.classList.add('hint-glow');
+  el2?.classList.add('hint-glow');
+  hintCells = [el1, el2];
+  setTimeout(clearHints, 2000);
+}
+
+function clearHints() {
+  hintCells.forEach(el => el?.classList.remove('hint-glow'));
+  hintCells = [];
+}
+
+// ─── SHUFFLE ───
+function shuffleBoard() {
+  const flat = board.flat();
+  for (let i = flat.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [flat[i], flat[j]] = [flat[j], flat[i]];
+  }
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      board[r][c] = flat[r * COLS + c];
+
+  // Remove any initial matches
+  let matches = findMatches();
+  while (matches.length > 0) {
+    matches.forEach(({ r, c }) => {
+      board[r][c] = randomCandy();
+    });
+    matches = findMatches();
+  }
+
+  renderBoard();
+}
+
+function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
+
+// ─── START ───
+initBoard();
+renderBoard();
+
+// Responsive resize
+window.addEventListener('resize', () => renderBoard());
+</script>
+</body>
+</html>
